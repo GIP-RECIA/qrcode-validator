@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: qrcode-validator
+  data:
+    redis:
+      host: ${QRV_REDIS_HOST:localhost}
+      port: ${QRV_REDIS_PORT:6379}
+      password: ${QRV_REDIS_PASSWORD:}
+      database: ${QRV_REDIS_DATABASE:0}
+      ssl:
+        enabled: ${QRV_REDIS_SSL:false}
+      timeout: 2000ms
+
+server:
+  port: ${QRV_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+qrv:
+  auth:
+    client-id: ${QRV_CLIENT_ID:}
+    secret: ${QRV_CLIENT_SECRET:}
+    previous-secret: ${QRV_AUTH_PREVIOUS_SECRET:}
+    allowed-ips: ${QRV_AUTH_ALLOWED_IPS:}
+  token:
+    length: ${QRV_TOKEN_LENGTH:64}
+    ttl-seconds: ${QRV_TOKEN_TTL:120}
+  audit:
+    file: ${QRV_AUDIT_FILE:logs/audit.jsonl}
+    retention-days: ${QRV_AUDIT_RETENTION_DAYS:365}

@@ -16,6 +16,8 @@ import org.springframework.test.context.TestPropertySource;
 /** Integration reelle contre Redis (conteneur local qrv-redis ou service CI). */
 @SpringBootTest
 @TestPropertySource(properties = {
+        "qrv.auth.client-id=test-client",
+        "qrv.auth.secret=test-secret",
         "spring.data.redis.host=localhost",
         "spring.data.redis.port=6379",
 })

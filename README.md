@@ -120,7 +120,7 @@ Tout est externalisé (`application.yml`, surcharge par variables d'env —
 | `QRV_REDIS_PASSWORD` / `QRV_REDIS_DATABASE` / `QRV_REDIS_SSL` | — / `0` / `false` | Credentials + base logique + TLS Redis |
 | `QRV_CLIENT_ID` / `QRV_CLIENT_SECRET` | — | Secret partagé MCE (Basic Auth) |
 | `QRV_AUTH_PREVIOUS_SECRET` | — | Ancien secret accepté pendant une rotation |
-| `QRV_AUTH_ALLOWED_IPS` | vide = ouvert | Whitelist IP sur `/api/generate` (IP exacte ou CIDR IPv4, séparées par virgules) |
+| `QRV_AUTH_ALLOWED_IPS` | vide = ouvert | Whitelist IP sur `/api/generate` (IP exacte ou CIDR IPv4, séparées par virgules). Derrière un proxy : `server.forward-headers-strategy=native\|framework` — `X-Forwarded-For` n'est pas lu directement (anti-spoofing) |
 | `QRV_TOKEN_LENGTH` / `QRV_TOKEN_TTL` | `64` / `120` | Taille du token / durée de vie (s) |
 | `QRV_AUDIT_FILE` / `QRV_AUDIT_RETENTION_DAYS` | `logs/audit.jsonl` / `365` | Audit JSONL rotatif (1 an) |
 

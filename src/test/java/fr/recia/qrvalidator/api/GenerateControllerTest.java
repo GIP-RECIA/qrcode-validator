@@ -111,13 +111,13 @@ class GenerateControllerTest {
     }
 
     @Test
-    void ipAutoriseeParXForwardedFor() throws Exception {
+    void ipAutoriseeQuandRemoteAddrDansWhitelist() throws Exception {
         QrvProperties p = props();
-        p.getAuth().setAllowedIps(java.util.List.of("10.0.0.1"));
+        p.getAuth().setAllowedIps(java.util.List.of("127.0.0.1"));
         when(useCase.execute(any(Uid.class)))
                 .thenReturn(new GenerateTokenUseCase.GeneratedToken("a".repeat(64), "A1B2", 120));
+        // MockMvc remoteAddr par defaut = 127.0.0.1
         mvcWith(p).perform(post("/api/generate").header("Authorization", auth())
-                        .header("X-Forwarded-For", "10.0.0.1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"jdupont\"}"))
                 .andExpect(status().isOk());
     }
@@ -125,11 +125,10 @@ class GenerateControllerTest {
     @Test
     void ipAutoriseeParCidrIpv4() throws Exception {
         QrvProperties p = props();
-        p.getAuth().setAllowedIps(java.util.List.of("10.0.0.0/8"));
+        p.getAuth().setAllowedIps(java.util.List.of("127.0.0.0/8"));
         when(useCase.execute(any(Uid.class)))
                 .thenReturn(new GenerateTokenUseCase.GeneratedToken("a".repeat(64), "A1B2", 120));
         mvcWith(p).perform(post("/api/generate").header("Authorization", auth())
-                        .header("X-Forwarded-For", "10.44.7.9")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"jdupont\"}"))
                 .andExpect(status().isOk());
     }
@@ -138,10 +137,22 @@ class GenerateControllerTest {
     void ipHorsCidrRenvoie403() throws Exception {
         QrvProperties p = props();
         p.getAuth().setAllowedIps(java.util.List.of("10.0.0.0/8"));
+        // MockMvc remoteAddr = 127.0.0.1, hors CIDR 10.0.0.0/8
         mvcWith(p).perform(post("/api/generate").header("Authorization", auth())
-                        .header("X-Forwarded-For", "192.168.1.1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"jdupont\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void xForwardedForNimposePasLAutorisation() throws Exception {
+        QrvProperties p = props();
+        p.getAuth().setAllowedIps(java.util.List.of("10.0.0.1"));
+        // XFF spoofe ne doit pas suffire : seule remoteAddr compte.
+        mvcWith(p).perform(post("/api/generate").header("Authorization", auth())
+                        .header("X-Forwarded-For", "10.0.0.1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"uid\":\"jdupont\"}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(useCase);
     }
 
     @Test

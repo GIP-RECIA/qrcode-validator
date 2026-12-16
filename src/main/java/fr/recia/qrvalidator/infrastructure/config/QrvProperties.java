@@ -1,11 +1,16 @@
 package fr.recia.qrvalidator.infrastructure.config;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 @ConfigurationProperties(prefix = "qrv")
+@Validated
 public class QrvProperties {
 
+    @Valid
     private final Auth auth = new Auth();
     private final Token token = new Token();
     private final Audit audit = new Audit();
@@ -15,7 +20,9 @@ public class QrvProperties {
     public Audit getAudit() { return audit; }
 
     public static class Auth {
+        @NotBlank
         private String clientId;
+        @NotBlank
         private String secret;
         private String previousSecret;
         private List<String> allowedIps = List.of();

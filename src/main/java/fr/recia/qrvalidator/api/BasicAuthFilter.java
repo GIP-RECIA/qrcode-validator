@@ -91,12 +91,13 @@ public class BasicAuthFilter extends OncePerRequestFilter {
         return false;
     }
 
-    /** IP cliente : premier hop X-Forwarded-For (reverse proxy), sinon remoteAddr. */
+    /**
+     * IP cliente vue par le conteneur. Derriere un proxy de confiance, configurer
+     * {@code server.forward-headers-strategy=native|framework} pour que
+     * {@code request.getRemoteAddr()} reflète l'IP cliente transmise.
+     * On ne lit pas X-Forwarded-For directement pour éviter le spoofing.
+     */
     private static String clientIp(HttpServletRequest request) {
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            return xff.split(",")[0].trim();
-        }
         return request.getRemoteAddr();
     }
 

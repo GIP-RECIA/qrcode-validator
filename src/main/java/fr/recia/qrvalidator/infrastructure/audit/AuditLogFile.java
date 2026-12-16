@@ -6,6 +6,7 @@ import fr.recia.qrvalidator.domain.model.Uid;
 import fr.recia.qrvalidator.domain.port.out.AuditLog;
 import fr.recia.qrvalidator.infrastructure.config.QrvProperties;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -26,11 +27,14 @@ public class AuditLogFile implements AuditLog {
     private final int retentionDays;
     private final Clock clock;
     private final ObjectMapper mapper = new ObjectMapper();
+    private final Object lock = new Object();
+    private LocalDate currentDate;
 
     public AuditLogFile(QrvProperties properties, Clock clock) {
         this.file = Path.of(properties.getAudit().getFile());
         this.retentionDays = properties.getAudit().getRetentionDays();
         this.clock = clock;
+        this.currentDate = LocalDate.now(clock);
     }
 
     @Override
@@ -43,14 +47,18 @@ public class AuditLogFile implements AuditLog {
         node.put("event", event);
         fields.accept(node);
         String line = node.toString();
-        try {
-            rotateIfNeeded();
-            Path parent = file.getParent();
-            if (parent != null) Files.createDirectories(parent);
-            Files.writeString(file, line + System.lineSeparator(),
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (IOException e) {
-            throw new IllegalStateException("Audit log indisponible", e);
+        synchronized (lock) {
+            try {
+                rotateIfNeeded();
+                Path parent = file.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                Files.writeString(file, line + System.lineSeparator(),
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            } catch (IOException e) {
+                throw new IllegalStateException("Audit log indisponible", e);
+            }
         }
     }
 
@@ -58,18 +66,42 @@ public class AuditLogFile implements AuditLog {
      *  d'ecriture ne correspond plus a aujourd'hui, puis purge les archives
      *  plus vieilles que retentionDays. */
     private void rotateIfNeeded() throws IOException {
+        LocalDate today = LocalDate.now(clock);
+        if (!today.equals(currentDate)) {
+            archiveCurrentFile(currentDate);
+            purgeExpiredSafely(today);
+            currentDate = today;
+        }
         if (!Files.exists(file)) {
             return;
         }
-        LocalDate today = LocalDate.now(clock);
         LocalDate fileDate = Files.getLastModifiedTime(file).toInstant()
                 .atZone(ZoneOffset.UTC).toLocalDate();
         if (fileDate.equals(today)) {
             return;
         }
-        Path rotated = file.resolveSibling(rotatedName(fileDate));
-        Files.move(file, rotated);
-        purgeExpired(today);
+        archiveCurrentFile(fileDate);
+        purgeExpiredSafely(today);
+    }
+
+    private void archiveCurrentFile(LocalDate archiveDate) throws IOException {
+        if (!Files.exists(file)) {
+            return;
+        }
+        Path rotated = file.resolveSibling(rotatedName(archiveDate));
+        try {
+            Files.move(file, rotated);
+        } catch (FileAlreadyExistsException e) {
+            // Rotation concurrente/deja faite : on conserve l'archive existante.
+        }
+    }
+
+    private void purgeExpiredSafely(LocalDate today) {
+        try {
+            purgeExpired(today);
+        } catch (IOException ignored) {
+            // La purge ne doit pas bloquer l'audit ; le fichier courant reste ecrit.
+        }
     }
 
     private String rotatedName(LocalDate date) {
@@ -82,7 +114,7 @@ public class AuditLogFile implements AuditLog {
 
     /** Supprime les archives stem-AAAA-MM-JJ.ext plus vieilles que retentionDays. */
     private void purgeExpired(LocalDate today) throws IOException {
-        if (retentionDays <= 0 || file.getParent() == null) {
+        if (retentionDays <= 0 || file.getParent() == null || !Files.exists(file.getParent())) {
             return;
         }
         LocalDate cutoff = today.minusDays(retentionDays);
@@ -103,7 +135,7 @@ public class AuditLogFile implements AuditLog {
                 try {
                     LocalDate archiveDate = LocalDate.parse(datePart);
                     if (archiveDate.isBefore(cutoff)) {
-                        Files.delete(candidate);
+                        Files.deleteIfExists(candidate);
                     }
                 } catch (java.time.format.DateTimeParseException ignored) {
                     // nom non conforme : conserve
